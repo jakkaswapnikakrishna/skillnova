@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<title>ATS Resume Analyzer</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.10.377/pdf.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<style>
+body{
+font-family:Arial;
+margin:0;
+background:linear-gradient(135deg,#6a11cb,#2575fc);
+color:white;
+text-align:center;
+}
+.page{
+display:none;
+padding:40px;
+}
+.active{
+display:block;
+}
+.container{
+max-width:700px;
+margin:auto;
+background:white;
+color:black;
+padding:30px;
+border-radius:10px;
+box-shadow:0 10px 30px rgba(0,0,0,0.3);
+}
+input{
+padding:10px;
+margin:10px;
+width:80%;
+border-radius:5px;
+border:1px solid gray;
+}
+button{
+padding:12px 20px;
+background:#ff9800;
+border:none;
+color:rgb(66, 17, 62);
+font-size:16px;
+border-radius:5px;
+cursor:pointer;
+}
+button:hover{
+background:#ff7700;
+}
+.jobCard{
+background:#ab1515;
+margin:15px;
+padding:15px;
+border-radius:8px;
+box-shadow:0 5px 10px rgba(0,0,0,0.2);
+}
+canvas{
+max-width:400px;
+margin:auto;
+}
+</style>
+</head>
+<body>
+<!-- PAGE 1 -->
+<div id="page1" class="page active">
+<div class="container">
+<h1>ATS Resume Analyzer</h1>
+<input type="file" id="resumeUpload" accept=".pdf"><br>
+<input type="text" id="location" placeholder="Enter Location"><br>
+<button onclick="getLocation()">Detect My Location</button>
+<button onclick="analyzeResume()">Analyze Resume</button>
+</div>
+</div>
+<!-- PAGE 2 -->
+<div id="page2" class="page">
+<h1>Resume Analysis Dashboard</h1>
+<canvas id="chart"></canvas>
+<div id="skills"></div>
+<br>
+<button onclick="showJobs()">View Recommended Jobs</button>
+</div>
+<!-- PAGE 3 -->
+<div id="page3" class="page">
+<h1>Recommended Jobs</h1>
+<div id="jobs"></div>
+<br>
+<button onclick="goHome()">Analyze Another Resume</button>
+</div>
+<script>
+const skillsDatabase=[
+"html",
+"css",
+"javascript",
+"python",
+"java",
+"sql",
+"react",
+"node",
+"machine learning",
+"data analysis"
+]
+const jobDatabase = [
+
+{role:"Frontend Developer",company:"TCS",location:"hyderabad",skills:["html","css","javascript"]},
+{role:"Backend Developer",company:"Infosys",location:"bangalore",skills:["node","sql"]},
+{role:"Python Developer",company:"Wipro",location:"chennai",skills:["python","sql"]},
+{role:"Data Analyst",company:"Accenture",location:"hyderabad",skills:["python","data analysis","sql"]},
+{role:"React Developer",company:"Cognizant",location:"bangalore",skills:["react","javascript","css"]},
+
+/* GUNTUR */
+
+{role:"Web Developer",company:"Efftronics",location:"guntur",skills:["html","css","javascript"]},
+{role:"Software Engineer",company:"HCLTech",location:"guntur",skills:["java","sql"]},
+{role:"Frontend Developer",company:"Tech Mahindra",location:"guntur",skills:["html","css","react"]},
+
+/* VIJAYAWADA */
+
+{role:"Frontend Developer",company:"Zoho",location:"vijayawada",skills:["html","css","javascript"]},
+{role:"Backend Developer",company:"Mindtree",location:"vijayawada",skills:["node","sql"]},
+{role:"Python Developer",company:"Capgemini",location:"vijayawada",skills:["python","data analysis"]},
+
+/* VIZAG */
+
+{role:"Software Developer",company:"Wipro",location:"vizag",skills:["java","sql"]},
+{role:"React Developer",company:"Infosys",location:"vizag",skills:["react","javascript","css"]},
+{role:"Data Analyst",company:"Tech Mahindra",location:"vizag",skills:["python","data analysis","sql"]},
+
+/* DELHI */
+
+{role:"Frontend Developer",company:"Amazon",location:"delhi",skills:["html","css","javascript","react"]},
+{role:"Backend Developer",company:"Flipkart",location:"delhi",skills:["node","sql","java"]},
+{role:"Machine Learning Engineer",company:"Google",location:"delhi",skills:["python","machine learning","data analysis"]},
+{role:"Full Stack Developer",company:"Paytm",location:"delhi",skills:["react","node","sql"]}
+
+];
+let userSkills=[]
+let atsScore=0
+function getLocation(){
+
+if(!navigator.geolocation){
+
+alert("Geolocation not supported")
+return
+
+}
+
+navigator.geolocation.getCurrentPosition(
+
+function(position){
+
+let lat = position.coords.latitude
+let lon = position.coords.longitude
+
+console.log("Latitude:",lat)
+console.log("Longitude:",lon)
+
+fetch(`https://nominatim.openstreetmap.org/reverse?lat=${lat}&lon=${lon}&format=json`)
+.then(response => response.json())
+.then(data => {
+
+let city =
+data.address.city ||
+data.address.town ||
+data.address.village ||
+data.address.state
+
+document.getElementById("location").value = city
+
+})
+
+},
+
+function(error){
+
+alert("Location not detected. Please enter location manually.")
+
+}
+
+)
+
+}
+function detectLocationByIP(){
+
+fetch("https://ipapi.co/json/")
+.then(res=>res.json())
+.then(data=>{
+
+document.getElementById("location").value=data.city
+
+})
+
+}
+function analyzeResume(){
+let file=document.getElementById("resumeUpload").files[0]
+let location=document.getElementById("location").value.toLowerCase()
+if(!file){
+alert("Upload Resume First")
+return}
+let reader=new FileReader()
+reader.onload=function(){
+let typedarray=new Uint8Array(this.result)
+pdfjsLib.getDocument(typedarray).promise.then(function(pdf){
+pdf.getPage(1).then(function(page){
+page.getTextContent().then(function(text){
+let resumeText=text.items.map(item=>item.str).join(" ").toLowerCase()
+processResume(resumeText,location)})})})}
+reader.readAsArrayBuffer(file)
+}
+function processResume(text,location){
+userSkills=[]
+skillsDatabase.forEach(skill=>{
+if(text.includes(skill)){
+userSkills.push(skill)
+}
+})
+atsScore=(userSkills.length/skillsDatabase.length)*100
+let missingSkills=skillsDatabase.filter(skill=>!userSkills.includes(skill))
+showDashboard(missingSkills)}
+function showDashboard(missingSkills){
+document.getElementById("page1").classList.remove("active")
+document.getElementById("page2").classList.add("active")
+let ctx=document.getElementById("chart").getContext("2d")
+new Chart(ctx,{
+type:"doughnut",
+data:{
+labels:["ATS Score","Remaining"],
+datasets:[{
+data:[atsScore,100-atsScore]}]}})
+document.getElementById("skills").innerHTML=`<h2>ATS Score: ${atsScore.toFixed(0)}%</h2>
+<h3>Detected Skills</h3>
+<p>${userSkills.join(", ")}</p>
+<h3>Missing Skills</h3>
+<p>${missingSkills.slice(0,5).join(", ")}</p>
+`
+
+}
+function showJobs(){
+
+document.getElementById("page2").classList.remove("active")
+document.getElementById("page3").classList.add("active")
+
+let userLocation = document.getElementById("location").value.toLowerCase().trim()
+
+let jobDiv = document.getElementById("jobs")
+jobDiv.innerHTML=""
+
+let foundJobs = []
+
+jobDatabase.forEach(job=>{
+
+let skillMatch = userSkills.some(skill => job.skills.includes(skill))
+
+if(skillMatch && job.location === userLocation){
+foundJobs.push(job)
+}
+
+})
+
+if(foundJobs.length > 0){
+
+foundJobs.forEach(job=>{
+
+jobDiv.innerHTML += `
+<div class="jobCard">
+<h2>${job.role}</h2>
+<p><b>Company:</b> ${job.company}</p>
+<p><b>Location:</b> ${job.location}</p>
+<p><b>Required Skills:</b> ${job.skills.join(", ")}</p>
+</div>
+`
+
+})
+
+}
+else{
+
+jobDiv.innerHTML = `
+<h2>No jobs available in your location</h2>
+<p>Please try another location</p>
+`
+
+}
+
+}
+
+function detectLocationByIP(){
+
+fetch("https://ipapi.co/json/")
+.then(res=>res.json())
+.then(data=>{
+
+document.getElementById("location").value=data.city
+
+})
+
+}
+function goHome(){
+document.getElementById("page3").classList.remove("active")
+document.getElementById("page1").classList.add("active")
+}
+
+</script>
+</body>
+</html>
